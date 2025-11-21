@@ -1,0 +1,36 @@
+name = "langchain-cloudflare-workers-demo"
+main = "src/index.ts"
+compatibility_date = "2024-11-21"
+
+# アカウント情報（デプロイ時に設定）
+# account_id = "your-account-id"
+
+# 環境変数（本番環境用）
+# [env.production]
+# vars = { ENVIRONMENT = "production" }
+
+# 開発環境用の設定
+[env.development]
+vars = { ENVIRONMENT = "development" }
+
+# KVネームスペース（キャッシング用）
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "your-kv-namespace-id"
+
+# Durable Objects（ステートフル処理用）
+# [[durable_objects.bindings]]
+# name = "AGENT_STATE"
+# class_name = "AgentState"
+
+# レート制限
+[limits]
+cpu_ms = 50
+
+# ビルド設定
+[build]
+command = "npm run build"
+
+# 本番環境での最適化
+[build.upload]
+format = "modules"

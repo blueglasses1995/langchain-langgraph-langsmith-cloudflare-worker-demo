@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LangChain Cloudflare Workers デモ</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    .header {
+      background: #f38020;
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      opacity: 0.9;
+    }
+
+    .chat-container {
+      padding: 20px;
+    }
+
+    .messages {
+      height: 400px;
+      overflow-y: auto;
+      border: 1px solid #e0e0e0;
+      border-radius: 5px;
+      padding: 15px;
+      margin-bottom: 20px;
+      background: #f9f9f9;
+    }
+
+    .message {
+      margin-bottom: 15px;
+      padding: 10px 15px;
+      border-radius: 5px;
+      max-width: 80%;
+    }
+
+    .message.user {
+      background: #667eea;
+      color: white;
+      margin-left: auto;
+    }
+
+    .message.assistant {
+      background: #e0e0e0;
+      color: #333;
+    }
+
+    .message.system {
+      background: #fff3cd;
+      color: #856404;
+      max-width: 100%;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .input-container {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+
+    button {
+      padding: 12px 24px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #5568d3;
+    }
+
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+
+    .options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+
+    .option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    select {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      flex: 1;
+    }
+
+    .loading {
+      text-align: center;
+      color: #667eea;
+      padding: 10px;
+    }
+
+    .error {
+      background: #f8d7da;
+      color: #721c24;
+      padding: 10px;
+      border-radius: 5px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🤖 LangChain on Cloudflare Workers</h1>
+      <p>AIアシスタントと会話してみましょう</p>
+    </div>
+
+    <div class="chat-container">
+      <div class="options">
+        <div class="option">
+          <label for="workflow">ワークフロー:</label>
+          <select id="workflow">
+            <option value="simple">シンプル</option>
+            <option value="research">リサーチエージェント</option>
+            <option value="multi-agent">マルチエージェント</option>
+          </select>
+        </div>
+        <div class="option">
+          <label for="model">モデル:</label>
+          <select id="model">
+            <option value="gpt-4o-mini">GPT-4o Mini</option>
+            <option value="gpt-4o">GPT-4o</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="messages" class="messages"></div>
+
+      <div class="input-container">
+        <input
+          type="text"
+          id="messageInput"
+          placeholder="メッセージを入力..."
+          onkeypress="handleKeyPress(event)"
+        />
+        <button onclick="sendMessage()" id="sendButton">送信</button>
+      </div>
+
+      <div id="error" class="error" style="display: none;"></div>
+    </div>
+  </div>
+
+  <script>
+    // Workerのエンドポイント（環境に応じて変更してください）
+    const WORKER_URL = 'http://localhost:8787'; // 開発環境
+    // const WORKER_URL = 'https://your-worker.workers.dev'; // 本番環境
+
+    const messagesContainer = document.getElementById('messages');
+    const messageInput = document.getElementById('messageInput');
+    const sendButton = document.getElementById('sendButton');
+    const errorDiv = document.getElementById('error');
+    const workflowSelect = document.getElementById('workflow');
+    const modelSelect = document.getElementById('model');
+
+    function addMessage(content, role) {
+      const messageDiv = document.createElement('div');
+      messageDiv.className = `message ${role}`;
+      messageDiv.textContent = content;
+      messagesContainer.appendChild(messageDiv);
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function showError(message) {
+      errorDiv.textContent = message;
+      errorDiv.style.display = 'block';
+      setTimeout(() => {
+        errorDiv.style.display = 'none';
+      }, 5000);
+    }
+
+    function setLoading(isLoading) {
+      sendButton.disabled = isLoading;
+      messageInput.disabled = isLoading;
+      if (isLoading) {
+        sendButton.textContent = '送信中...';
+      } else {
+        sendButton.textContent = '送信';
+      }
+    }
+
+    async function sendMessage() {
+      const message = messageInput.value.trim();
+      if (!message) return;
+
+      const workflow = workflowSelect.value;
+      const model = modelSelect.value;
+
+      // ユーザーメッセージを表示
+      addMessage(message, 'user');
+      messageInput.value = '';
+      setLoading(true);
+
+      try {
+        // エンドポイントの選択
+        const endpoint = workflow === 'simple'
+          ? '/api/chat'
+          : '/api/workflow';
+
+        const requestBody = {
+          message,
+          model,
+          includeMetrics: true,
+        };
+
+        if (workflow !== 'simple') {
+          requestBody.workflowType = workflow;
+        }
+
+        // APIリクエスト
+        const response = await fetch(`${WORKER_URL}${endpoint}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestBody),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'リクエストに失敗しました');
+        }
+
+        const data = await response.json();
+
+        // アシスタントの回答を表示
+        addMessage(data.response, 'assistant');
+
+        // メトリクスを表示
+        if (data.metrics) {
+          addMessage(
+            `実行時間: ${data.metrics.executionTimeMs}ms`,
+            'system'
+          );
+        }
+      } catch (error) {
+        console.error('Error:', error);
+        showError(error.message);
+        addMessage(
+          'エラーが発生しました: ' + error.message,
+          'system'
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function handleKeyPress(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    }
+
+    // 初期メッセージ
+    addMessage(
+      'こんにちは！何かお手伝いできることはありますか？',
+      'assistant'
+    );
+  </script>
+</body>
+</html>

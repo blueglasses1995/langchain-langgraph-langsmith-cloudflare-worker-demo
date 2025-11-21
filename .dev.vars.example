@@ -1,0 +1,16 @@
+# 開発環境用の環境変数サンプル
+# このファイルを .dev.vars にコピーして、実際の値を設定してください
+
+# OpenAI API Key（必須）
+# https://platform.openai.com/api-keys で取得
+OPENAI_API_KEY=sk-proj-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# LangSmith API Key（オプション - モニタリング用）
+# https://smith.langchain.com/ で取得
+LANGSMITH_API_KEY=ls__xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# LangSmith Project Name（オプション）
+LANGSMITH_PROJECT=my-cloudflare-workers-project
+
+# 環境（development または production）
+ENVIRONMENT=development

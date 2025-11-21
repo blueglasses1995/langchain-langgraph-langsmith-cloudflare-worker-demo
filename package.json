@@ -1,0 +1,51 @@
+{
+  "name": "langchain-cloudflare-workers-tutorial",
+  "version": "1.0.0",
+  "description": "LangChain, LangGraph, LangSmithを使用したCloudflare Workers AI アプリケーションのハンズオン教材",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest",
+    "test:coverage": "vitest --coverage",
+    "type-check": "tsc --noEmit",
+    "format": "prettier --write .",
+    "lint": "eslint .",
+    "prepare": "husky install"
+  },
+  "dependencies": {
+    "@langchain/community": "^0.3.15",
+    "@langchain/core": "^0.3.21",
+    "@langchain/langgraph": "^0.2.19",
+    "@langchain/openai": "^0.3.14",
+    "langchain": "^0.3.6",
+    "langsmith": "^0.2.8",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20241127.0",
+    "@types/node": "^22.10.1",
+    "@typescript-eslint/eslint-plugin": "^8.17.0",
+    "@typescript-eslint/parser": "^8.17.0",
+    "eslint": "^9.15.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.3.3",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.6",
+    "wrangler": "^3.87.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "cloudflare-workers",
+    "langchain",
+    "langgraph",
+    "langsmith",
+    "ai",
+    "tutorial",
+    "hands-on"
+  ],
+  "author": "",
+  "license": "MIT"
+}
